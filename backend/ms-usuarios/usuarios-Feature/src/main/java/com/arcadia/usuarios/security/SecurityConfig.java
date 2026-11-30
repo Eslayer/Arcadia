@@ -62,7 +62,8 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.DELETE, "/api/usuarios/**").hasRole("ADMIN")
                     .requestMatchers(HttpMethod.GET, "/api/usuarios").hasRole("ADMIN")
                     .requestMatchers(HttpMethod.PUT, "/api/usuarios/*/rol").hasRole("ADMIN")
-                    // Cualquier usuario autenticado puede acceder al resto
+                    // Las operaciones de gestion de usuarios son administrativas.
+                    .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
                     .anyRequest().authenticated()
             )
 
@@ -102,7 +103,10 @@ public class SecurityConfig {
         config.setAllowedOrigins(List.of(
                 "http://localhost:5173",   // Frontend Login
                 "http://localhost:5174",   // Frontend Admin
-                "http://localhost:3000"    // Frontend Clientes
+                "http://localhost:3000",   // Frontend Clientes
+                "https://arcadia-login-v2.s3.us-east-1.amazonaws.com",
+                "https://arcadia-admin-v2.s3.us-east-1.amazonaws.com",
+                "https://arcadia-clientes-v2.s3.us-east-1.amazonaws.com"
         ));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));

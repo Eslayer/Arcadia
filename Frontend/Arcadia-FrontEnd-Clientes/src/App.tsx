@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { Routes, Route } from 'react-router-dom'
 import Header from './components/layout/Header'
 import Footer from './components/layout/Footer'
@@ -14,25 +13,6 @@ import { ToastProvider } from './context/ToastContext'
 import { SearchProvider } from './context/SearchContext'
 
 function App() {
-  useEffect(() => {
-    // 1. Capturar token y datos de usuario si vienen en los query params
-    const params = new URLSearchParams(window.location.search);
-    const token = params.get('token');
-    const userStr = params.get('user');
-
-    if (token) {
-      localStorage.setItem('token', token);
-    }
-    if (userStr) {
-      localStorage.setItem('user', userStr);
-    }
-
-    // 2. Limpiar la barra de direcciones inmediatamente para que la URL se vea limpia y profesional
-    if (token || userStr) {
-      window.history.replaceState({}, document.title, window.location.pathname);
-    }
-  }, []);
-
   return (
     <LanguageProvider>
       <ToastProvider>

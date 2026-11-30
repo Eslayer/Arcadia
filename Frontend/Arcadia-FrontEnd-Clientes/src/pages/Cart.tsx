@@ -77,7 +77,7 @@ const Cart = () => {
         }
       )
 
-      window.history.replaceState({}, document.title, window.location.pathname)
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.hash)
     } else if (payment === 'cancelled') {
       showToast(
         lang === 'es'
@@ -85,7 +85,7 @@ const Cart = () => {
           : 'Payment was cancelled on Transbank WebPay.',
         'warning'
       )
-      window.history.replaceState({}, document.title, window.location.pathname)
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.hash)
     } else if (payment === 'rejected') {
       showToast(
         lang === 'es'
@@ -93,11 +93,11 @@ const Cart = () => {
           : 'Payment was rejected by WebPay. Please try again.',
         'error'
       )
-      window.history.replaceState({}, document.title, window.location.pathname)
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.hash)
     } else if (payment === 'error') {
       const msg = params.get('message') || 'Error al procesar el pago'
       showToast(msg, 'error')
-      window.history.replaceState({}, document.title, window.location.pathname)
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.hash)
     }
   }, [lang, showToast, clearCart, total, finalTotal, shipping, tax, items])
 

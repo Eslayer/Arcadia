@@ -27,19 +27,6 @@ export default function App() {
   const [authorized, setAuthorized] = useState(false);
 
   useEffect(() => {
-    // 1. Ingest URL query parameters (SSO from login portal)
-    const params = new URLSearchParams(window.location.search);
-    const tokenParam = params.get("token");
-    const userParam = params.get("user");
-
-    if (tokenParam && userParam) {
-      localStorage.setItem("token", tokenParam);
-      localStorage.setItem("user", decodeURIComponent(userParam));
-      // Clear URL params
-      const newUrl = window.location.pathname;
-      window.history.replaceState({}, document.title, newUrl);
-    }
-
     // 2. Validate token and Admin role session
     const token = localStorage.getItem("token");
     const userStr = localStorage.getItem("user");

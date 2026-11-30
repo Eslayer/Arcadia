@@ -52,3 +52,8 @@ test_connection.class
 
 # === Archivos de log específicos ===
 usuarios_log.txt
+
+# Respaldos locales de despliegue
+*.bak
+arcadia-usuarios-backup-*/
+.env.production.local

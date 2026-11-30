@@ -64,7 +64,7 @@ public class OrderController {
             try {
                 OrderResponse response = orderService.confirmWebpayPayment(tokenWs);
                 if (response.getStatus() == OrderStatus.PAID) {
-                    String redirectUrl = String.format("%s/cart?payment=success&orderId=%s&authCode=%s&amount=%.2f",
+                    String redirectUrl = String.format("%s?payment=success&orderId=%s&authCode=%s&amount=%.2f#/cart",
                             baseUrl,
                             response.getId(),
                             response.getAuthorizationCode() != null ? response.getAuthorizationCode() : "",
@@ -72,7 +72,7 @@ public class OrderController {
 
                     return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirectUrl)).build();
                 } else {
-                    String redirectUrl = String.format("%s/cart?payment=rejected&orderId=%s",
+                    String redirectUrl = String.format("%s?payment=rejected&orderId=%s#/cart",
                             baseUrl,
                             response.getId());
                     return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirectUrl)).build();
@@ -80,7 +80,7 @@ public class OrderController {
             } catch (Exception e) {
                 logger.error("Error al procesar retorno de WebPay: {}", e.getMessage(), e);
                 String errorMsg = URLEncoder.encode(e.getMessage() != null ? e.getMessage() : "Error en confirmación de pago", StandardCharsets.UTF_8);
-                String redirectUrl = String.format("%s/cart?payment=error&message=%s", baseUrl, errorMsg);
+                String redirectUrl = String.format("%s?payment=error&message=%s#/cart", baseUrl, errorMsg);
                 return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirectUrl)).build();
             }
         }
@@ -89,12 +89,12 @@ public class OrderController {
         String cancelToken = tbkToken != null ? tbkToken : tokenTbk;
         if (cancelToken != null && !cancelToken.isBlank()) {
             orderService.handleWebpayCancellation(cancelToken);
-            String redirectUrl = String.format("%s/cart?payment=cancelled", baseUrl);
+            String redirectUrl = String.format("%s?payment=cancelled#/cart", baseUrl);
             return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirectUrl)).build();
         }
 
         // Caso por defecto
-        String redirectUrl = String.format("%s/cart?payment=unknown", baseUrl);
+        String redirectUrl = String.format("%s?payment=unknown#/cart", baseUrl);
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(redirectUrl)).build();
     }
 

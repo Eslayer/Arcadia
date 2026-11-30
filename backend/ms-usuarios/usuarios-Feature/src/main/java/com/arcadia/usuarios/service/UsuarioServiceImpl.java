@@ -59,6 +59,8 @@ public class UsuarioServiceImpl implements UsuarioService {
         log.info("Contraseña hasheada para usuario: {}", usuario.getEmail());
 
         log.info("Guardando usuario en base de datos: {}", usuario.getEmail());
+        // El registro publico nunca puede conceder permisos administrativos.
+        usuario.setRol("Cliente");
         Usuario saved = usuarioRepository.save(usuario);
         log.info("Usuario guardado exitosamente: {}", saved.getEmail());
 

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { startGoogleLogin } from './cognito'
 
 function Register({ onBack }) {
   const [formData, setFormData] = useState({
@@ -187,10 +188,7 @@ function Register({ onBack }) {
 
         <button
           type="button"
-          onClick={() => {
-            // identity_provider=Google + prompt=select_account obliga a Google a mostrar el selector de cuentas
-            window.location.href = "https://us-east-1thhosouds.auth.us-east-1.amazoncognito.com/oauth2/authorize?identity_provider=Google&response_type=token&client_id=199b3ebi5sd9sdkaotqai33h64&redirect_uri=https://arcadia-login-arcadi.s3.us-east-1.amazonaws.com/index.html&scope=openid+email+profile&prompt=select_account";
-          }}
+          onClick={() => startGoogleLogin().catch(err => setError(err.message))}
           style={{
             width: '100%',
             display: 'flex',

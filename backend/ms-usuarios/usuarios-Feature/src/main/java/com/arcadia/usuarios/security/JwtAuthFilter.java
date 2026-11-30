@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -24,6 +25,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtUtils jwtUtils;
     private final UserDetailsService userDetailsService;
+    private final CognitoTokenAuthenticator cognito;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -33,16 +35,24 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         String token = extraerToken(request);
 
-        if (token != null && jwtUtils.validarToken(token)) {
-            String email = jwtUtils.getEmailDesdeToken(token);
-            UserDetails userDetails = userDetailsService.loadUserByUsername(email);
-
-            UsernamePasswordAuthenticationToken auth =
-                    new UsernamePasswordAuthenticationToken(
-                            userDetails, null, userDetails.getAuthorities());
-
-            auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-            SecurityContextHolder.getContext().setAuthentication(auth);
+        if (token != null && !token.isBlank()
+                && SecurityContextHolder.getContext().getAuthentication() == null) {
+            try {
+                UsernamePasswordAuthenticationToken auth = null;
+                if (cognito.isCandidate(token)) {
+                    auth = cognito.authenticate(token);
+                } else if (jwtUtils.validarToken(token)) {
+                    String email = jwtUtils.getEmailDesdeToken(token);
+                    UserDetails user = userDetailsService.loadUserByUsername(email);
+                    auth = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
+                }
+                if (auth != null) {
+                    auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                }
+            } catch (AuthenticationException | IllegalArgumentException e) {
+                SecurityContextHolder.clearContext();
+            }
         }
 
         filterChain.doFilter(request, response);

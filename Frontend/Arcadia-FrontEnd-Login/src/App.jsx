@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import Register from './Register'
+import { startGoogleLogin, finishGoogleLogin, redirectSession } from './cognito'
 
 function App() {
   const [showRegister, setShowRegister] = useState(false)
@@ -10,74 +11,8 @@ function App() {
   const [success, setSuccess] = useState(false)
   const [redirectToAdmin, setRedirectToAdmin] = useState(false)
 
-  // Ingesta automática de tokens devueltos por Google / Cognito
   useEffect(() => {
-    const hash = window.location.hash;
-    if (hash && (hash.includes('id_token=') || hash.includes('access_token='))) {
-      const params = new URLSearchParams(hash.substring(1));
-      const idToken = params.get('id_token') || params.get('access_token');
-      if (idToken) {
-        // Limpiar inmediatamente el texto enorme del hash de la URL
-        window.history.replaceState({}, document.title, window.location.pathname);
-        setLoading(true);
-        setSuccess(true);
-
-        let userEmail = "usuario-google@arcadia.com";
-        let userNombre = "Usuario Google";
-        let userRol = "Cliente";
-
-        try {
-          const base64Url = idToken.split('.')[1];
-          const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-          const jsonPayload = decodeURIComponent(atob(base64).split('').map(c => {
-            return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
-          }).join(''));
-          const payload = JSON.parse(jsonPayload);
-
-          userEmail = payload.email || userEmail;
-
-          // Prioridad: 1. Nickname (apodo), 2. Nombre completo, 3. Nombre de pila, 4. Correo formateado
-          if (payload.nickname) {
-            userNombre = payload.nickname;
-          } else if (payload.preferred_username) {
-            userNombre = payload.preferred_username;
-          } else if (payload.name && !payload.name.startsWith('Google_')) {
-            userNombre = payload.name;
-          } else if (payload.given_name) {
-            userNombre = payload.given_name + (payload.family_name ? ' ' + payload.family_name : '');
-          } else if (userEmail) {
-            // Convierte "ed.chacana" -> "Ed Chacana"
-            userNombre = userEmail.split('@')[0]
-              .replace(/[._]/g, ' ')
-              .split(' ')
-              .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-              .join(' ');
-          }
-
-          if (payload['cognito:groups'] && payload['cognito:groups'].includes('ADMIN')) {
-            userRol = 'Admin';
-          }
-        } catch (e) {
-          console.warn("No se pudo decodificar el payload del token", e);
-        }
-
-        const userObj = { id: "cognito-" + Date.now(), nombre: userNombre, email: userEmail, rol: userRol };
-        localStorage.setItem('token', idToken);
-        localStorage.setItem('user', JSON.stringify(userObj));
-
-        const userParam = encodeURIComponent(JSON.stringify(userObj));
-        const clientesUrl = import.meta.env.VITE_CLIENTES_URL || 'http://arcadia-clientes-arcadi.s3-website-us-east-1.amazonaws.com';
-        const adminUrl = import.meta.env.VITE_ADMIN_URL || 'http://arcadia-admin-arcadi.s3-website-us-east-1.amazonaws.com';
-
-        setTimeout(() => {
-          if (userRol.toLowerCase() === 'admin') {
-            window.location.href = `${adminUrl}/?token=${idToken}&user=${userParam}`;
-          } else {
-            window.location.href = `${clientesUrl}/?token=${idToken}&user=${userParam}`;
-          }
-        }, 1200);
-      }
-    }
+    finishGoogleLogin().catch(err => setError(err.message));
   }, []);
 
   const handleLogin = async (e) => {
@@ -110,59 +45,14 @@ function App() {
 
       setSuccess(true)
 
-      // Guardar token y datos del usuario
-      localStorage.setItem('token', data.token)
-      localStorage.setItem('user', JSON.stringify({
-        id: data.userId,
-        nombre: data.nombre,
-        email: data.email,
-        rol: data.rol
-      }))
-
-      // Redirigir según la selección
-      setTimeout(() => {
-        const userParam = encodeURIComponent(JSON.stringify({
-          id: data.userId,
-          nombre: data.nombre,
-          email: data.email,
-          rol: data.rol
-        }));
-
-        const adminUrl = import.meta.env.VITE_ADMIN_URL || 'http://arcadia-admin-arcadi.s3-website-us-east-1.amazonaws.com';
-        const clientesUrl = import.meta.env.VITE_CLIENTES_URL || 'http://arcadia-clientes-arcadi.s3-website-us-east-1.amazonaws.com';
-        if (redirectToAdmin) {
-          window.location.href = `${adminUrl}/?token=${data.token}&user=${userParam}`
-        } else {
-          window.location.href = `${clientesUrl}/?token=${data.token}&user=${userParam}`
-        }
-      }, 1000)
+      const user = {id:data.userId,nombre:data.nombre,email:data.email,rol:data.rol};
+      redirectSession(data.token,user,redirectToAdmin);
 
     } catch (err) {
       setError(err.message)
     } finally {
       setLoading(false)
     }
-  }
-
-  const handleBypass = () => {
-    setSuccess(true)
-    const mockToken = redirectToAdmin ? "mock-admin-token-bypass" : "mock-cliente-token-bypass";
-    const mockUser = encodeURIComponent(JSON.stringify({
-      id: "u-mock-bypass",
-      nombre: redirectToAdmin ? "Administrador Demo (Bypass)" : "Cliente Demo (Bypass)",
-      email: redirectToAdmin ? "admin-bypass@arcadia.com" : "cliente-bypass@arcadia.com",
-      rol: redirectToAdmin ? "Admin" : "Cliente"
-    }));
-
-    setTimeout(() => {
-      const adminUrl = import.meta.env.VITE_ADMIN_URL || 'http://arcadia-admin-arcadi.s3-website-us-east-1.amazonaws.com';
-      const clientesUrl = import.meta.env.VITE_CLIENTES_URL || 'http://arcadia-clientes-arcadi.s3-website-us-east-1.amazonaws.com';
-      if (redirectToAdmin) {
-        window.location.href = `${adminUrl}/?token=${mockToken}&user=${mockUser}`;
-      } else {
-        window.location.href = `${clientesUrl}/?token=${mockToken}&user=${mockUser}`;
-      }
-    }, 1500)
   }
 
   if (showRegister) {
@@ -260,10 +150,7 @@ function App() {
 
         <button
           type="button"
-          onClick={() => {
-            // identity_provider=Google + prompt=select_account obliga a Google a mostrar el selector de cuentas
-            window.location.href = "https://us-east-1thhosouds.auth.us-east-1.amazoncognito.com/oauth2/authorize?identity_provider=Google&response_type=token&client_id=199b3ebi5sd9sdkaotqai33h64&redirect_uri=https://arcadia-login-arcadi.s3.us-east-1.amazonaws.com/index.html&scope=openid+email+profile&prompt=select_account";
-          }}
+          onClick={() => startGoogleLogin().catch(err => setError(err.message))}
           style={{
             width: '100%',
             display: 'flex',
@@ -289,14 +176,6 @@ function App() {
             <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
           </svg>
           Iniciar sesión con Google
-        </button>
-
-        <button
-          onClick={handleBypass}
-          className="btn-secondary"
-          title="Usa este botón en tu presentación si no tienes usuarios en la DB"
-        >
-          Bypass Login (Modo Presentación)
         </button>
 
         <div style={{ textAlign: 'center', marginTop: '1rem' }}>

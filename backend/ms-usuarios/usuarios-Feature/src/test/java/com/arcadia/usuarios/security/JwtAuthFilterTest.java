@@ -32,6 +32,9 @@ class JwtAuthFilterTest {
     private UserDetailsService userDetailsService;
 
     @Mock
+    private CognitoTokenAuthenticator cognito;
+
+    @Mock
     private HttpServletRequest request;
 
     @Mock
@@ -68,6 +71,27 @@ class JwtAuthFilterTest {
         assertNotNull(SecurityContextHolder.getContext().getAuthentication());
         assertEquals("user@test.com", SecurityContextHolder.getContext().getAuthentication().getName());
         verify(filterChain, times(1)).doFilter(request, response);
+    }
+
+    @Test
+    void cognitoAdminValido() throws Exception {
+        when(request.getHeader("Authorization")).thenReturn("Bearer cognito-token");
+        when(cognito.isCandidate("cognito-token")).thenReturn(true);
+        when(cognito.authenticate("cognito-token")).thenReturn(
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                        "subject", null, java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"))));
+        jwtAuthFilter.doFilterInternal(request, response, filterChain);
+        assertEquals("ROLE_ADMIN", SecurityContextHolder.getContext().getAuthentication().getAuthorities().iterator().next().getAuthority());
+        verifyNoInteractions(jwtUtils, userDetailsService);
+    }
+
+    @Test
+    void cognitoInvalidoNoAutentica() throws Exception {
+        when(request.getHeader("Authorization")).thenReturn("Bearer invalid-rsa-token");
+        when(cognito.isCandidate("invalid-rsa-token")).thenReturn(true);
+        jwtAuthFilter.doFilterInternal(request, response, filterChain);
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verifyNoInteractions(jwtUtils, userDetailsService);
     }
 
     @Test
